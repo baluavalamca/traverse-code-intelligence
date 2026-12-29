@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "rules": {
+    "no-var": "error",
+    "eqeqeq": "error",
+    "no-console": "warning"
+  },
+  "ignore": ["generated/**"],
+  "allowedNumbers": [-1, 0, 1, 2],
+  "allowedUrlPatterns": ["https://docs.example.org/**"],
+  "allowedPathPatterns": [],
+  "duplicateThreshold": 3,
+  "sql": {
+    "dialect": "auto",
+    "requireSchemaQualification": false,
+    "requireNoCount": false,
+    "maxJoins": 5,
+    "duplicateThreshold": 3
+  },
+  "design": {
+    "maxFunctionLines": 80,
+    "maxModuleImports": 20,
+    "minDuplicateTokens": 50,
+    "duplicateThreshold": 2,
+    "forbiddenDependencies": [
+      {"from": "src/domain/**", "to": "src/ui/**"}
+    ]
+  },
+  "performance": {
+    "maxDomContentLoadedMs": 3000,
+    "maxTransferKB": 2048,
+    "maxRequests": 100,
+    "maxStepMs": 1500,
+    "maxRegressionPercent": 10,
+    "requireMeasuredComparison": false
+  },
+  "migration": {
+    "failOnNewWarnings": true,
+    "failOnExistingWarnings": false
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "version": "0.8.0",
+  "checkedAt": "2026-12-25T14:24:34.394Z",
+  "provider": "Microsoft Learn",
+  "status": "Pass",
+  "endpoint": "https://learn.microsoft.com/api/mcp",
+  "tools": [
+    {
+      "name": "microsoft_docs_search",
+      "allowed": true
+    },
+    {
+      "name": "microsoft_docs_fetch",
+      "allowed": true
+    },
+    {
+      "name": "microsoft_code_sample_search",
+      "allowed": true
+    }
+  ],
+  "scope": "Live anonymous discovery, official documentation search and article fetch; no repository data or paid credentials sent.",
+  "calls": [
+    {
+      "tool": "microsoft_docs_search",
+      "status": "Pass",
+      "characters": 23729
+    },
+    {
+      "tool": "microsoft_docs_fetch",
+      "status": "Pass",
+      "characters": 16882
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": "0.8.0",
+  "lockSHA256": "8e8884e284c58f60ddfa7c939f6e458097f4af11193433f5f37121321c5a6b3d",
+  "sourceSHA256": "5e27471a83b6deb1390e6d14f362343cf13d79efcb5bae0988aa93caebdf2af3",
+  "notice": "External acceptance evidence was not supplied. Do not relabel automated fixture tests as independent production approval.",
+  "gates": {
+    "independentSecurityReview": {
+      "status": "Untested",
+      "owner": null,
+      "reviewedAt": null,
+      "report": null,
+      "sha256": null
+    },
+    "representativeMigration": {
+      "status": "Untested",
+      "owner": null,
+      "reviewedAt": null,
+      "report": null,
+      "sha256": null
+    },
+    "databaseReconciliation": {
+      "status": "Untested",
+      "owner": null,
+      "reviewedAt": null,
+      "report": null,
+      "sha256": null
+    },
+    "rollbackRestore": {
+      "status": "Untested",
+      "owner": null,
+      "reviewedAt": null,
+      "report": null,
+      "sha256": null
+    },
+    "representativeLoad": {
+      "status": "Untested",
+      "owner": null,
+      "reviewedAt": null,
+      "report": null,
+      "sha256": null
+    },
+    "requiredProviderContracts": {
+      "status": "Untested",
+      "owner": null,
+      "reviewedAt": null,
+      "report": null,
+      "sha256": null
+    }
+  }
+}

@@ -1,0 +1,86 @@
+research_manifest:
+  generated_at: "2026-12-25"
+  project_name: "Traverse 0.6 architecture and research"
+  research_policy:
+    preferred_sources: [official_documentation, vendor_documentation, maintained_repository_documentation]
+    unverified_guidance_policy: "Keep unconfigured providers and unmeasured architecture claims explicit."
+  sources:
+    - id: microsoft-learn-mcp
+      publisher: Microsoft
+      title: Microsoft Learn MCP developer reference
+      url: https://learn.microsoft.com/training/support/mcp-developer-reference
+      accessed_at: "2026-12-25"
+      product_or_framework: Microsoft Learn MCP
+      source_type: official_documentation
+      relevance: "Endpoint, Streamable HTTP, tool discovery and search/fetch/code sample contracts."
+      influenced_decisions: ["Use official SDK and discover tool schemas on each connection."]
+      notes: "Researched via Microsoft Docs MCP; app SDK discovery and search tested live."
+    - id: mcp-sdk
+      publisher: Model Context Protocol
+      title: Official SDKs
+      url: https://modelcontextprotocol.io/docs/sdk
+      accessed_at: "2026-12-25"
+      product_or_framework: TypeScript MCP SDK
+      source_type: official_documentation
+      relevance: "Client initialization, transports and dynamic tool contracts."
+      influenced_decisions: ["Streamable HTTP primary; legacy SSE only for compatible local providers."]
+    - id: playwright
+      publisher: Microsoft
+      title: Playwright browsers
+      url: https://playwright.dev/docs/browsers
+      accessed_at: "2026-12-25"
+      product_or_framework: playwright-core
+      source_type: official_documentation
+      relevance: "Use installed Edge/Chrome channels and isolated test contexts."
+      influenced_decisions: ["No automatic browser binary download or signed-in-profile reuse."]
+    - id: embeddings
+      publisher: OpenAI
+      title: Vector embeddings
+      url: https://developers.openai.com/api/docs/guides/embeddings
+      accessed_at: "2026-12-25"
+      product_or_framework: OpenAI embeddings API
+      source_type: official_documentation
+      relevance: "Optional semantic vectors with bounded requests and explicit sharing."
+      influenced_decisions: ["BM25 offline default; optional vector ranking fused with reciprocal-rank fusion."]
+    - id: migration-pattern
+      publisher: Microsoft
+      title: Strangler Fig pattern
+      url: https://learn.microsoft.com/azure/architecture/patterns/strangler-fig
+      accessed_at: "2026-12-25"
+      product_or_framework: Azure Architecture Center
+      source_type: official_documentation
+      relevance: "Incremental migration and compatibility trade-offs."
+      influenced_decisions: ["Compare retain, modernize, strangler and replatform alternatives rather than prescribing a universal pattern."]
+  provider_references:
+    firecrawl: https://docs.firecrawl.dev/mcp-server
+    brightdata: https://docs.brightdata.com/products/mcp-server/overview
+    apify: https://docs.apify.com/mcp
+    exa: https://exa.ai/docs/get-started/exa-mcp
+    tavily: https://docs.tavily.com/documentation/mcp
+    brave: https://github.com/brave/brave-search-mcp-server
+    jina: https://github.com/jina-ai/MCP
+    crawl4ai: https://docs.crawl4ai.com/core/self-hosting/
+    playwright_mcp: https://github.com/microsoft/playwright-mcp
+
+  security_performance_update:
+    version: "0.7.0"
+    report: security-performance-research.md
+    sources:
+      - https://www.electronjs.org/docs/latest/tutorial/security
+      - https://releases.electronjs.org/release/v45.8.2
+      - https://cheatsheetseries.owasp.org/cheatsheets/DOM_based_XSS_Prevention_Cheat_Sheet.html
+      - https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html
+      - https://learn.microsoft.com/azure/well-architected/performance-efficiency/performance-test
+      - https://web.dev/articles/vitals
+      - https://docs.npmjs.com/cli/v11/commands/npm-audit/
+
+  production_hardening_update:
+    version: "0.8.0"
+    report: ../production/production-readiness.md
+    sources:
+      - https://www.electronjs.org/docs/latest/api/safe-storage
+      - https://www.electronjs.org/docs/latest/tutorial/security
+      - https://www.electronjs.org/docs/latest/tutorial/updates
+      - https://docs.npmjs.com/cli/v11/commands/npm-sbom/
+      - https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
+    verification_scope: "Local tests, native desktop, public Microsoft discovery; external acceptance and signing remain open."

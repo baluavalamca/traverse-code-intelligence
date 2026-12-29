@@ -1,0 +1,20 @@
+{
+  "extends": null,
+  "appId": "com.traverse.workbench",
+  "productName": "Traverse",
+  "forceCodeSigning": true,
+  "directories": {
+    "output": "release/production"
+  },
+  "files": [
+    "dist/**/*",
+    "desktop/**/*",
+    "package.json",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "win": {
+    "target": "portable",
+    "icon": "assets/traverse.ico"
+  },
+  "compression": "store"
+}

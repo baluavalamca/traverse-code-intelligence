@@ -1,0 +1,58 @@
+name: Windows desktop quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run audit:security
+      - run: npm test
+      - run: npm run test:reliability
+      - run: npm run build
+      - run: npm run test:storage
+      - run: npm run test:integration
+        env:
+          TRAVERSE_USE_BUNDLE: '1'
+      - run: npm sbom --sbom-format=cyclonedx --sbom-type=application > docs/production/evidence/sbom.cdx.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: validation-evidence
+          path: docs/production/evidence/
+  signed-release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: windows-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run package:production
+        env:
+          CSC_LINK: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+      - shell: pwsh
+        env:
+          EXPECTED_THUMBPRINT: ${{ vars.WINDOWS_SIGNER_THUMBPRINT }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          ./scripts/Verify-Release.ps1 -Executable "release/production/Traverse $version.exe" -ExpectedThumbprint $env:EXPECTED_THUMBPRINT -ExpectedVersion $version
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: signed-windows-release
+          path: release/production/*.exe

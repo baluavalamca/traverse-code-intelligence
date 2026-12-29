@@ -1,0 +1,30 @@
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const {execFile}=require('node:child_process');
+const {promisify}=require('node:util');
+const git=promisify(execFile);
+async function analyze(root,snapshot=null){
+ const files=[],deps=[],findings=[],gaps=[];let skipped=0;
+ const ignore=new Set(['node_modules','.git','dist','build','vendor','.next','coverage','release','.venv']);
+ async function walk(dir,depth=0){if(depth>16){gaps.push('Directory depth limit reached');return;}for(const entry of await fs.readdir(dir,{withFileTypes:true})){if(files.length>=12000){gaps.push('12,000 file limit reached');return;}if(entry.isSymbolicLink()){skipped++;continue;}if(entry.isDirectory()){if(!ignore.has(entry.name))await walk(path.join(dir,entry.name),depth+1);}else if(entry.isFile()){const full=path.join(dir,entry.name),relative=path.relative(root,full).replaceAll('\\','/');files.push(relative);if(entry.name==='package.json'){try{const stat=await fs.stat(full);if(stat.size>1000000){skipped++;continue;}const text=await fs.readFile(full,'utf8'),p=JSON.parse(text);for(const [name,version]of Object.entries({...p.dependencies,...p.devDependencies})){const line=text.split('\n').findIndex(l=>l.includes(JSON.stringify(name)))+1;deps.push({name,version:String(version),file:relative,line});}if(!p.scripts?.test||p.scripts.test.includes('no test specified'))findings.push({title:'No usable test command declared',detail:'Establish baseline tests before planning a migration.',file:relative,line:1,severity:'Review'});}catch{gaps.push('Could not parse '+relative);}}}}
+ }
+ await walk(root);
+ let commit='Unversioned',branch='Local folder';try{commit=(await git('git',['-C',root,'rev-parse','HEAD'],{timeout:5000})).stdout.trim();branch=(await git('git',['-C',root,'branch','--show-current'],{timeout:5000})).stdout.trim()||'Detached HEAD';}catch{gaps.push('Git commit could not be resolved');}
+ const source=files.filter(f=>/\.(tsx?|jsx?|py|cs|java|go|rs|vue)$/.test(f));
+ if(!deps.length)gaps.push('Dependency extraction currently supports package.json only');
+ gaps.push('Working tree inventory; uncommitted changes may differ from commit.','No runtime tracing, remote repository discovery, vulnerability audit, or latest-version lookup performed.','BRD intent, screen flows and performance require owner review and runtime evidence.');
+ if(skipped)gaps.push(`${skipped} symlinks or oversized files skipped`);
+ findings.push({title:'Migration baseline requires verification',detail:'No repository code was executed. Unit, contract, accessibility and performance tests remain untested.',file:files.find(f=>f==='package.json')||files[0]||'No files',line:1,severity:'Untested'});
+ const featureMap=new Map();
+ for(const file of files.filter(f=>/\.(tsx?|jsx?|sql|ddl|psql|tsql|prisma)$/.test(f))){const parts=file.split('/');const marker=parts.findIndex(p=>['features','modules','services','routes','screens','pages'].includes(p));const name=marker>=0&&parts.length>marker+2?parts.slice(0,marker+2).join('/'):parts.length>1?parts.slice(0,Math.min(2,parts.length-1)).join('/'):'Repository root';if(!featureMap.has(name))featureMap.set(name,[]);featureMap.get(name).push(file);}
+ const features=[...featureMap].map(([name,paths],i)=>({id:'feature-'+i,name,paths}));
+ const lockfiles=files.filter(f=>/(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/.test(f)),resolved=[],dependentRepositories=[];
+ for(const lockfile of lockfiles){if(!lockfile.endsWith('package-lock.json')){gaps.push(`Lockfile parser not registered: ${lockfile}`);continue;}try{const lock=JSON.parse(await fs.readFile(path.join(root,lockfile),'utf8'));if(lock.packages){for(const [location,item]of Object.entries(lock.packages))if(location&&item.version)resolved.push({name:location.split('node_modules/').pop(),version:item.version,file:lockfile,location,integrity:!!item.integrity,link:!!item.link,peerDependencies:item.peerDependencies||{}});}else for(const [name,item]of Object.entries(lock.dependencies||{}))resolved.push({name,version:item.version,file:lockfile,location:'node_modules/'+name});}catch{gaps.push(`Unable to parse lockfile ${lockfile}`);}}
+ for(const dep of deps){const manifestDir=path.posix.dirname(dep.file);const relative=(manifestDir==='.'?'':manifestDir+'/')+'node_modules/'+dep.name;const match=resolved.find(r=>r.location===relative)||resolved.find(r=>r.name===dep.name);if(match)dep.resolvedVersion=match.version;if(/^(?:file:|workspace:|git\+|https?:)/.test(dep.version))dependentRepositories.push({name:dep.name,reference:dep.version,file:dep.file,access:'Not accessed; explicitly connect related repositories'});}
+ if(files.includes('.gitmodules')){const text=await fs.readFile(path.join(root,'.gitmodules'),'utf8');for(const line of text.split('\n'))if(/^\s*url\s*=/.test(line))dependentRepositories.push({name:'Git submodule',reference:line.split('=').slice(1).join('=').trim(),file:'.gitmodules',access:'Not accessed; explicitly connect related repositories'});}
+ const unsupported=source.filter(f=>! /\.[jt]sx?$/.test(f));if(unsupported.length)gaps.push(`${unsupported.length} source files have inventory-only support; no semantic parser for those languages`);
+ if(!lockfiles.length)gaps.push('No supported lockfile found: installed dependency versions are unknown');
+ if(snapshot){commit=snapshot.commit;branch=snapshot.branch;gaps.push(...snapshot.gaps);}
+ return {id:require('node:crypto').randomUUID(),name:path.basename(snapshot?.sourceRoot||root),branch,commit,files:source.length,totalFiles:files.length,dependencies:deps,resolvedDependencies:resolved,lockfiles,dependentRepositories,findings,gaps:[...new Set(gaps.filter(g=>!snapshot||!g.startsWith('Working tree')&&!g.startsWith('Git commit')))],paths:source.slice(0,200),coverage:{inventoriedFiles:files.length,sourceFiles:source.length,featureCandidates:features.length,previewFiles:Math.min(source.length,200)},features,snapshot:snapshot?{id:snapshot.snapshotId,immutable:true,provider:snapshot.provider||'local'}:null,time:new Date().toISOString(),sample:false};
+}
+module.exports={analyze};

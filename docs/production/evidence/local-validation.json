@@ -1,0 +1,22 @@
+{
+  "version": "0.8.0",
+  "checkedAt": "2026-12-25T14:26:45.372Z",
+  "automatedTests": {
+    "passed": 74,
+    "failed": 0
+  },
+  "nativeIntegration": "Pass: desktop IPC, standards, SQL inventory, MCP fixture, retrieval, architecture, real Edge, responsive light/dark, editor export, async OS storage/checkpoint and untrusted IPC rejection",
+  "legacyStorageUpgrade": "Pass: legacy OS encryption to async storage and restart",
+  "backupRestore": "Pass: controlled complete-workspace fixture; changed-byte restore rejected",
+  "releaseVerification": "Pass: unsigned executable rejected",
+  "productionEvidenceGate": "Blocked as expected: external acceptance reports absent",
+  "dependencyAudit": {
+    "info": 0,
+    "low": 0,
+    "moderate": 0,
+    "high": 0,
+    "critical": 0,
+    "total": 0
+  },
+  "limitations": "Local validation is not independent security review or customer workload/database/provider certification."
+}

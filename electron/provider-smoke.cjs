@@ -1,0 +1,8 @@
+// Opt-in live provider check. Uses only generated fixture metadata; never uploads user source.
+const {app,BrowserWindow,dialog}=require('electron');
+const fs=require('node:fs/promises');const sync=require('node:fs');const path=require('node:path');const os=require('node:os');
+if(!process.env.OPENAI_API_KEY)throw Error('An approved OpenAI environment credential is required');
+process.env.NODE_ENV='test';process.env.TRAVERSE_TEST_DATA_DIR=sync.mkdtempSync(path.join(os.tmpdir(),'traverse-provider-state-'));app.disableHardwareAcceleration();
+const fixture=fs.mkdtemp(path.join(os.tmpdir(),'traverse-provider-fixture-')).then(async root=>{await fs.writeFile(path.join(root,'package.json'),'{"name":"synthetic-provider-fixture","dependencies":{}}');return root});
+dialog.showOpenDialog=async()=>({canceled:false,filePaths:[await fixture]});require('../desktop/main.cjs');
+app.whenReady().then(async()=>{const win=BrowserWindow.getAllWindows()[0];try{if(win.webContents.isLoading())await new Promise(resolve=>win.webContents.once('did-finish-load',resolve));const result=await win.webContents.executeJavaScript(`(async()=>{const repo=await window.desktop.analyze();const output=await window.desktop.runAgent(repo.id,{provider:'openai',model:'gpt-4.1-mini',task:'Reply with summary Connection verified. Empty claims, risks and changes arrays.',files:[],policy:{allowMetadata:true,allowCode:false}});return {provider:output.provider,validated:output.result.summary,usage:output.usage};})()`);console.log(JSON.stringify(result));await fs.rm(await fixture,{recursive:true,force:true});win.destroy();app.quit();}catch(error){console.error(error.message);win.destroy();app.exit(1)}});

@@ -1,0 +1,7 @@
+import type {StandardsAudit} from './StandardsView';
+export type Feature={id:string;name:string;paths:string[]};
+export type Declaration={name:string;file:string;line:number;parent?:string|null;fields?:string[];refs?:string[];kind?:string;members?:string[]};
+export type FeatureResult={id:string;name:string;classes:Declaration[];entities:Declaration[];routes:{method:string;path:string;file:string;line:number}[];imports:{target:string;file:string;line:number}[];evidence:{file:string;bytes:number}[];gaps:string[];finished:string;screens?:{name:string;path:string;file:string;line:number}[];apiCalls?:{owner:string;url:string;method:string;file:string;line:number}[];coverage?:{candidateFiles:number;readFiles:number;omittedFiles:number;bytesRead:number}};
+export type FeatureJob={id:string;name:string;state:'Queued'|'Running'|'Completed'|'Failed'|'Cancelled'|'Interrupted';started:string|null;finished:string|null;result:FeatureResult|null;error:string|null};
+export type SourceCheck={package:string;kind:string;url:string;resolvedUrl?:string;status:string;title:string;release:{tag:string;publishedAt:string|null;notes?:string;url?:string}|null;checkedAt:string;lastModified?:string|null;note:string};
+export type WorkbenchRepo={standards?:StandardsAudit;id:string;name:string;sample:boolean;commit:string;features?:Feature[];dependencies:{name:string;version:string;file:string;line:number}[]};

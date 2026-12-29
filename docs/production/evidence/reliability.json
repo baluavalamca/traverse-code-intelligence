@@ -1,0 +1,21 @@
+{
+  "version": "0.8.0",
+  "time": "2026-12-25T14:12:23.528Z",
+  "status": "Pass",
+  "fixture": {
+    "files": 1500,
+    "features": 50,
+    "scanRepeats": 3,
+    "durableEvents": 100
+  },
+  "scanMs": [
+    3590,
+    3209,
+    3184
+  ],
+  "persistenceMs": 917,
+  "rssMB": 127,
+  "platform": "win32",
+  "node": "v24.15.0",
+  "limitations": "Synthetic bounded repository; not a customer workload, soak test, percentile benchmark or production capacity proof."
+}

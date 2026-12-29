@@ -1,0 +1,45 @@
+const {app,BrowserWindow,ipcMain,dialog,safeStorage,protocol,net}=require('electron');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const fs=require('node:fs/promises');
+const {Platform}=require('./platform.cjs');
+const {redact}=require('./redact.cjs');
+let win,platform,quitting=false;
+if(!app.requestSingleInstanceLock())app.exit(0);
+app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.show();win.focus();}});
+protocol.registerSchemesAsPrivileged([{scheme:'traverse',privileges:{standard:true,secure:true,supportFetchAPI:true,stream:true}}]);
+function trusted(event){if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error('Untrusted sender');}
+app.whenReady().then(async()=>{
+ const bundle=path.resolve(__dirname,'../dist');
+ protocol.handle('traverse',async request=>{try{const url=new URL(request.url);if(url.host!=='app')return new Response('Not found',{status:404});const file=path.resolve(bundle,'.'+decodeURIComponent(url.pathname));const relative=path.relative(bundle,file);if(!relative||relative.startsWith('..')||path.isAbsolute(relative))return new Response('Not found',{status:404});const response=await net.fetch(pathToFileURL(file).href),headers=new Headers(response.headers);headers.set('X-Content-Type-Options','nosniff');if(path.extname(file)==='.html'){headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; media-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'none'");headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');}return new Response(response.body,{status:response.status,headers});}catch{return new Response('Bad resource path',{status:400});}});
+ if(!await safeStorage.isAsyncEncryptionAvailable())throw Error('OS encrypted storage is unavailable; workspace will not be stored insecurely');
+ const root=process.env.NODE_ENV==='test'&&process.env.TRAVERSE_TEST_DATA_DIR?process.env.TRAVERSE_TEST_DATA_DIR:path.join(app.getPath('userData'),'workspace-v3');
+ const codec={encode:s=>safeStorage.encryptStringAsync(s),decode:async b=>(await safeStorage.decryptStringAsync(b)).result};
+ const store=await require('./store.cjs').Store.open(root,codec);
+ platform=new Platform(root,codec,(name,data)=>{if(win&&!win.isDestroyed())win.webContents.send(name,data)},store);
+ win=new BrowserWindow({width:1440,height:980,minWidth:360,minHeight:600,backgroundColor:'#faf9f5',title:'Traverse',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
+ win.webContents.session.setPermissionRequestHandler((_contents,_permission,callback)=>callback(false));win.webContents.session.setPermissionCheckHandler(()=>false);win.webContents.on('will-attach-webview',event=>event.preventDefault());win.webContents.session.on('will-download',event=>event.preventDefault());
+ win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+ const handle=(name,action)=>ipcMain.handle(name,async(event,...args)=>{trusted(event);try{const result=await action(...args);await platform.store.flush();return result}catch(error){throw Error(redact(error.message))}});
+ handle('hydrate',()=>platform.hydrate());
+ handle('scan-standards',id=>platform.scanStandards(id));handle('standards-report',id=>platform.standardsReport(id));
+ handle('analyze',async(ref='HEAD')=>{const result=await dialog.showOpenDialog(win,{properties:['openDirectory'],title:'Snapshot local repository'});return result.canceled?null:platform.snapshotLocal(result.filePaths[0],ref)});
+ handle('connect',config=>platform.connect(config));handle('credential',config=>platform.setCredential(config));
+ handle('run-features',(repoId,ids,concurrency)=>platform.features(repoId,ids,concurrency));handle('cancel-features',()=>{platform.queue.cancel();platform.store.event('features.cancelled',platform.batchRepo);return platform.queue.snapshot()});
+ handle('resume-batch',id=>platform.resume(id));handle('check-sources',id=>platform.sources(id));handle('save-plan',(id,input)=>platform.savePlan(id,input));handle('generate-document',(id,type,feature)=>platform.report(id,type,feature));
+ handle('review-finding',(id,finding,review)=>platform.review(id,finding,review));handle('run-agent',(id,input)=>platform.agent(id,input));handle('cancel-operation',id=>platform.cancelOperation(id));
+ handle('propose-migration',(id,input)=>platform.propose(id,input));handle('apply-migration',(id,approval)=>platform.apply(id,approval));handle('verify-migration',(id,type)=>platform.verify(id,type));handle('signoff-migration',(id,input)=>platform.signoff(id,input));
+ handle('mcp-config',input=>platform.setMCP(input));handle('mcp-discover',id=>platform.discoverMCP(id));handle('mcp-call',(id,input)=>platform.callMCP(id,input));handle('mcp-search',(id,input)=>platform.searchMCP(id,input));
+ handle('knowledge-index',(id,input)=>platform.indexKnowledge(id,input));handle('knowledge-clear',id=>platform.clearKnowledge(id));handle('knowledge-embed',(id,input)=>platform.embedKnowledge(id,input));handle('knowledge-search',(id,input)=>platform.searchKnowledge(id,input));
+ handle('architecture-create',(id,input)=>platform.architecture(id,input));handle('architecture-review',(id,input)=>platform.reviewArchitecture(id,input));handle('architecture-report',id=>platform.architectureReport(id));
+ handle('browser-run',(id,input)=>platform.browse(id,input));handle('browser-screenshot',(id,file)=>platform.browserScreenshot(id,file));handle('browser-capture',id=>platform.captureBrowser(id));
+ handle('performance-compare',(id,input)=>platform.compareBrowser(id,input));
+ handle('browser-export',async(id,file)=>{const record=platform.store.state.browserRuns.find(r=>r.id===id);const artifact=await require('./browser-lab.cjs').artifactInfo(platform.artifactRoot,record,file);const result=await dialog.showSaveDialog(win,{defaultPath:'traverse-'+file,filters:[{name:path.extname(file).slice(1),extensions:[path.extname(file).slice(1)]}]});if(result.canceled)return false;await fs.copyFile(artifact.full,result.filePath);platform.store.event('browser.artifact-exported',record.repoId,{id,file});return true;});
+ handle('retention',days=>{platform.store.prune(days);return platform.hydrate()});
+ async function save(text,extension){if(typeof text!=='string'||text.length>4000000||!['drawio','excalidraw','svg','md','json','csv'].includes(extension))throw Error('Invalid artifact');const result=await dialog.showSaveDialog(win,{defaultPath:'traverse-export.'+extension,filters:[{name:extension,extensions:[extension]}]});if(result.canceled)return false;await fs.writeFile(result.filePath,redact(text),'utf8');platform.store.event('artifact.exported','workspace',{extension});return true;}
+ handle('save-report',text=>save(text,'md'));handle('save-artifact',artifact=>save(artifact.text,artifact.extension));
+ handle('import-narration',async()=>{const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'User-provided narration',extensions:['wav','mp3','ogg','m4a']}]});if(result.canceled)return null;const file=result.filePaths[0],stat=await fs.stat(file);if(stat.size>20000000)throw Error('Audio import limit is 20 MB');const extension=path.extname(file).slice(1),data=await fs.readFile(file);return {name:path.basename(file),url:`data:audio/${extension};base64,${data.toString('base64')}`};});
+ const hash=process.env.NODE_ENV==='test'?process.env.TRAVERSE_SMOKE_PAGE||'':'';
+ await win.loadURL('traverse://app/index.html'+(hash?'#'+encodeURIComponent(hash):''));
+}).catch(error=>{dialog.showErrorBox('Traverse could not start',redact(error.message));app.exit(1)});
+app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()});app.on('before-quit',event=>{if(quitting||!platform)return;event.preventDefault();platform.queue.cancel();for(const controller of platform.controllers.values())controller.abort();platform.store.flush().then(()=>{quitting=true;app.quit();}).catch(error=>{dialog.showErrorBox('Workspace could not be saved',redact(error.message));});});

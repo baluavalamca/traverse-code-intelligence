@@ -1,0 +1,14 @@
+const semver=require('semver');
+const {randomUUID}=require('node:crypto');
+function planMigration(repo,request,sources=[]){
+ const dep=repo.dependencies.find(d=>d.name===request.package);if(!dep)throw Error('Select a declared dependency');
+ if(!semver.valid(request.version))throw Error('Enter an exact supported semantic target version');
+ const current=dep.resolvedVersion||(semver.validRange(dep.version)?semver.minVersion(dep.version)?.version:null)||null;
+ const peers=(repo.resolvedDependencies||[]).flatMap(d=>Object.entries(d.peerDependencies||{}).filter(([name,range])=>name===dep.name&&semver.validRange(range)&&!semver.satisfies(request.version,range)).map(([,range])=>({package:d.name,required:range})));
+ const major=current?semver.major(request.version)-semver.major(current):null;
+ const assumptions={ratePerDay:Number(request.ratePerDay)||0,minDays:Number(request.minDays)||0,maxDays:Number(request.maxDays)||0,engineers:Number(request.engineers)||1};
+ if(assumptions.minDays<0||assumptions.maxDays<assumptions.minDays||assumptions.engineers<1)throw Error('Invalid effort assumptions');
+ const evidence=sources.filter(s=>s.package===dep.name),effort=assumptions.maxDays?{...assumptions,costRange:assumptions.ratePerDay?[assumptions.minDays*assumptions.engineers*assumptions.ratePerDay,assumptions.maxDays*assumptions.engineers*assumptions.ratePerDay]:null,basis:'Owner-supplied scenario range, not an empirical estimate'}:null;
+ return {id:randomUUID(),repoId:repo.id,commit:repo.commit,time:new Date().toISOString(),package:dep.name,current,target:request.version,strategy:request.strategy||'Upgrade in place',majorChange:major,peerConflicts:peers,effort,evidence,decision:'Owner review required',options:[{name:'Stay',benefit:'Avoid immediate migration work',risk:'Confirm support lifetime and unresolved limitations'},{name:'Upgrade',benefit:'Access verified release changes',risk:major>0?'Major-version API and behavior changes':'Compatibility still requires tests'},{name:'Replatform',benefit:'Evaluate architecture fit for owner requirements',risk:'Broader rewrite, parity, training and operational costs; no automatic recommendation'}],steps:['Capture supported baseline and consumers','Resolve peer constraints and official breaking changes','Pilot the selected feature in an isolated branch','Regenerate lockfile in an approved dependency environment','Run baseline/target scenario and nonfunctional tests','Rehearse rollback; obtain owner sign-off'],risks:[...peers.map(p=>`${p.package} requires ${dep.name} ${p.required}`),'No automatic performance/scaling gain is claimed','Cache correctness, data compatibility and downstream consumers require scenario testing'],mitigations:['Use a low-risk feature pilot with baseline artifacts','Keep original source immutable and retain rollback snapshot','Block release until required test categories pass or exceptions are signed']};
+}
+module.exports={planMigration};
